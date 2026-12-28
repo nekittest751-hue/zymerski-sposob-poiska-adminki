@@ -1,0 +1,55 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #0a0f0c; color: #d8f0d8; font: 13px/1.4 ui-monospace, monospace; }
+#app { display: flex; height: 100%; }
+#console {
+  width: 30%; min-width: 260px; max-width: 420px;
+  display: flex; flex-direction: column;
+  background: #07120f; border-right: 1px solid #1e3a2a;
+}
+#console-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 10px; border-bottom: 1px solid #1e3a2a;
+  font-weight: bold; color: #c6ff35;
+}
+#console-head button {
+  background: none; border: 1px solid #2a4a38; color: #9fd0a8;
+  padding: 3px 8px; border-radius: 4px; cursor: pointer; font: inherit;
+}
+#log {
+  flex: 1; overflow: auto; padding: 8px 10px;
+  font-size: 12px; white-space: pre-wrap; word-break: break-all;
+}
+#log .ok { color: #c6ff35; }
+#log .warn { color: #ffd45a; }
+#log .err { color: #ff6a5a; }
+#log .dim { color: #6a8a7a; }
+#controls {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border-top: 1px solid #1e3a2a;
+}
+#controls input {
+  background: #0d1f16; border: 1px solid #2a4a38; color: #d8f0d8;
+  padding: 8px; border-radius: 4px; font: inherit;
+}
+#controls button {
+  background: #c6ff35; color: #07120f; border: 0;
+  padding: 8px; border-radius: 4px; font: inherit; font-weight: bold; cursor: pointer;
+}
+#controls button:hover { filter: brightness(1.1); }
+#view { flex: 1; position: relative; background: #000; }
+#frame-wrap { position: absolute; inset: 0; }
+#frame { width: 100%; height: 100%; border: 0; background: #fff; }
+#blocked {
+  display: none; position: absolute; inset: 0;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; background: #0a0f0c; color: #9fd0a8; text-align: center; padding: 20px;
+}
+#blocked button {
+  background: #c6ff35; color: #07120f; border: 0;
+  padding: 10px 20px; border-radius: 4px; font: inherit; font-weight: bold; cursor: pointer;
+}
+@media (max-width: 700px) {
+  #app { flex-direction: column; }
+  #console { width: 100%; max-width: none; height: 45%; }
+  #view { height: 55%; }
+}
