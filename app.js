@@ -2,10 +2,11 @@ const $ = s => document.querySelector(s);
 const logEl = $('#log');
 const frame = $('#frame');
 const blocked = $('#blocked');
+const loading = $('#loading');
 
 function log(msg, cls = '') {
   const d = document.createElement('div');
-  if (cls) d.className = cls;
+  d.className = 'line ' + cls;
   d.textContent = msg;
   logEl.append(d);
   logEl.scrollTop = logEl.scrollHeight;
@@ -13,104 +14,88 @@ function log(msg, cls = '') {
 
 $('#clear').onclick = () => { logEl.innerHTML = ''; };
 
-// Словарь путей
-const ADMIN_PATHS = [
-  '/admin', '/admin/', '/admin/login', '/admin/login.php',
-  '/administrator', '/administrator/', '/wp-admin', '/wp-admin/',
-  '/wp-login.php', '/manager/html', '/manager', '/panel',
-  '/cpanel', '/login', '/login.php', '/signin', '/auth',
-  '/dashboard', '/control', '/backend', '/secure',
-  '/phpmyadmin', '/pma', '/mysql', '/db',
-  '/api/admin', '/api/v1/admin', '/graphql',
-  '/.git/config', '/.env', '/config.php', '/backup.zip',
-  '/robots.txt', '/sitemap.xml'
-];
-
-// Нормализация домена
 function normalizeDomain(input) {
   let d = input.trim();
   if (!/^https?:\/\//i.test(d)) d = 'https://' + d;
-  try {
-    const u = new URL(d);
-    return u.origin;
-  } catch {
-    return null;
-  }
+  try { return new URL(d).origin; } catch { return null; }
 }
 
-// Загрузка сайта в iframe
 function loadSite(origin) {
+  loading.classList.remove('hidden');
   blocked.style.display = 'none';
   frame.style.display = 'block';
   frame.src = origin;
-  // Если через 4 секунды iframe пустой — показываем заглушку
   const timer = setTimeout(() => {
-    try {
-      const doc = frame.contentDocument;
-      if (!doc || doc.body.innerHTML.trim() === '') {
-        blocked.style.display = 'flex';
-        frame.style.display = 'none';
-      }
-    } catch {
-      // cross-origin — не можем проверить, но iframe уже загружен
-    }
-  }, 4000);
-  frame.onload = () => clearTimeout(timer);
+    loading.classList.add('hidden');
+  }, 3000);
+  frame.onload = () => {
+    clearTimeout(timer);
+    loading.classList.add('hidden');
+  };
 }
+
+async function scan(type) {
+  const origin = normalizeDomain($('#domain').value);
+  if (!origin) { log('Некорректный домен', 'err'); return; }
+  log(`\n▸ Запуск сканирования: ${type.toUpperCase()}`, 'accent');
+  log(`  ${origin}`, 'dim');
+
+  // Загружаем сайт справа
+  loadSite(origin);
+
+  const endpoint = type === 'admin' ? '/api/scan' :
+                   type === 'db' ? '/api/scan_db' : '/api/scan_api';
+  try {
+    const r = await fetch(`${endpoint}?domain=${encodeURIComponent(origin)}`);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Ошибка');
+
+    log(`  Найдено: ${data.found.length} из ${data.total}`, 'ok');
+    if (data.found.length === 0) {
+      log('  Ничего не найдено.', 'warn');
+    } else {
+      data.found.forEach(f => {
+        const s = f.status;
+        const cls = s === 200 ? 'ok' : 'warn';
+        log(`  [${s}] ${f.path}${s === 401 || s === 403 ? ' (закрыто)' : ''}`, cls);
+      });
+    }
+  } catch (e) {
+    log(`  Ошибка: ${e.message}`, 'err');
+  }
+}
+
+$('#scan-admin').onclick = () => scan('admin');
+$('#scan-db').onclick = () => scan('db');
+$('#scan-api').onclick = () => scan('api');
 
 $('#open').onclick = () => {
   const origin = normalizeDomain($('#domain').value);
   if (!origin) { log('Некорректный домен', 'err'); return; }
-  log('Загружаю: ' + origin, 'dim');
+  log(`▸ Загрузка: ${origin}`, 'accent');
   loadSite(origin);
+};
+
+$('#source').onclick = async () => {
+  const origin = normalizeDomain($('#domain').value);
+  if (!origin) { log('Некорректный домен', 'err'); return; }
+  log(`▸ Дамп исходника: ${origin}`, 'accent');
+  try {
+    const r = await fetch(`/api/source?url=${encodeURIComponent(origin)}`);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Ошибка');
+    log(`  Статус: ${data.status}, длина: ${data.html.length}`, 'ok');
+    const blob = new Blob([data.html], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'source.html';
+    a.click();
+  } catch (e) {
+    log(`  Ошибка: ${e.message}`, 'err');
+  }
 };
 
 $('#open-tab').onclick = () => {
   const origin = normalizeDomain($('#domain').value);
   if (origin) window.open(origin, '_blank');
-};
-
-// Сканирование через CORS-прокси
-async function probeViaProxy(url) {
-  // Публичный прокси — медленно, но работает
-  const proxy = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
-  try {
-    const r = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
-    return { status: r.status, ok: r.ok, text: await r.text() };
-  } catch (e) {
-    return { status: 0, ok: false, error: e.message };
-  }
-}
-
-$('#scan').onclick = async () => {
-  const origin = normalizeDomain($('#domain').value);
-  if (!origin) { log('Некорректный домен', 'err'); return; }
-
-  log('=== Сканирование ' + origin + ' ===', 'ok');
-  log('Путей в словаре: ' + ADMIN_PATHS.length, 'dim');
-  log('Прокси: allorigins.win (медленно, ~150мс на запрос)', 'warn');
-
-  let found = 0;
-  for (let i = 0; i < ADMIN_PATHS.length; i++) {
-    const path = ADMIN_PATHS[i];
-    const url = origin + path;
-    const res = await probeViaProxy(url);
-
-    if (res.status === 200) {
-      log(`[200] ${path}`, 'ok');
-      found++;
-    } else if (res.status === 401 || res.status === 403) {
-      log(`[${res.status}] ${path} (панель есть, но закрыта)`, 'warn');
-      found++;
-    } else if (res.status === 0) {
-      log(`[ERR] ${path} — ${res.error}`, 'err');
-    } else {
-      log(`[${res.status}] ${path}`, 'dim');
-    }
-
-    // пауза чтобы не забанили прокси
-    await new Promise(r => setTimeout(r, 200));
-  }
-
-  log('=== Готово. Найдено: ' + found + ' ===', 'ok');
 };
