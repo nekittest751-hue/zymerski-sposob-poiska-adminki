@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Hunter Web</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="console">
+      <div id="console-head">
+        <span>КОНСОЛЬ</span>
+        <button id="clear">Очистить</button>
+      </div>
+      <div id="log"></div>
+      <div id="controls">
+        <input id="domain" placeholder="example.com" autocomplete="off">
+        <button id="scan">Сканировать</button>
+        <button id="open">Открыть сайт</button>
+      </div>
+    </aside>
+    <main id="view">
+      <div id="frame-wrap">
+        <iframe id="frame" sandbox="allow-same-origin allow-scripts allow-forms allow-popups"></iframe>
+        <div id="blocked">
+          <p>Сайт запретил встраивание (X-Frame-Options / CSP).</p>
+          <button id="open-tab">Открыть в новой вкладке</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
